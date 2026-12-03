@@ -268,6 +268,7 @@ function editFunFn(i){let f=DB.funcionarios[i];editFun=i;document.getElementById
 // PONTO
 function clientesComPonto(){let s=new Set();DB.pontos.filter(p=>p.func===profAtual).forEach(p=>s.add(p.cliente||'Sem cliente'));return [...s].sort();}
 function calcTotalCli(cli){let dias={};DB.pontos.filter(p=>p.func===profAtual&&(p.cliente||'Sem cliente')===cli).forEach(p=>{(dias[p.data]=dias[p.data]||[]).push(p);});let nDias=Object.keys(dias).length;let min=0;Object.values(dias).forEach(pts=>{let h=calcHorasDia(pts);if(h!=='--')min+=Math.round(parseFloat(h)*60);});return {dias:nDias,min:min};}
+function fmtDiasTotal(min){let d=min/(8*60);if(d===0.5)return 'meio dia';let s=(Math.round(d*100)/100).toString();return s+' '+(d===1?'dia':'dias');}
 function renderTotaisPorCliente(){
  let el=document.getElementById('totaisPorCliente');if(!el)return;
  if(!DB.totaisCliente)DB.totaisCliente={};
@@ -276,15 +277,16 @@ function renderTotaisPorCliente(){
  let linhas=lista.map((cli,i)=>{
   let calc=calcTotalCli(cli);
   let aj=DB.totaisCliente[profAtual+'|'+cli];
-  let nDias=aj?aj.dias:calc.dias;
   let min=aj?aj.min:calc.min;
+  let nDias=min/(8*60);
+  let diasTxt=fmtDiasTotal(min);
   let hs=(min/60).toFixed(2);
-  if(editTotalCli===cli){return `<div class="item"><b>${cli}</b><div style="margin-top:8px"><label>Dias trabalhados</label><input type="number" id="editTotDias" value="${nDias}"><label>Horas trabalhadas</label><input type="number" step="0.01" id="editTotHoras" value="${hs}"></div><div class="row"><button class="btn" onclick="salvarTotalCli()">Salvar</button><button class="btn2" onclick="editTotalCli=null;renderTotaisPorCliente()">Cancelar</button></div></div>`;}
-  return `<div class="item"><b>${cli}</b>${aj?' <span style="font-size:11px;color:var(--y)">• ajustado manualmente</span>':''}<div style="margin-top:6px">Dias trabalhados: <b>${nDias} dia${nDias===1?'':'s'}</b></div><div>Horas trabalhadas: <b>${hs}h</b></div><div style="margin-top:6px">Total: <b>${nDias} dia${nDias===1?'':'s'} somando ${hs}h</b></div><div class="row"><button class="btnSmall" onclick="editTotalCli='${cli}';renderTotaisPorCliente()">Editar</button><button class="btnRed" onclick="excluirTotalCli(${i})">Excluir</button>${aj?`<button class="btnSmall" onclick="restaurarTotalCli(${i})">Restaurar calculado</button>`:''}</div></div>`;
+  if(editTotalCli===cli){return `<div class="item"><b>${cli}</b><div style="margin-top:8px"><label>Dias trabalhados</label><input type="number" id="editTotDias" value="${(Math.round(nDias*100)/100)}" readonly><label>Horas trabalhadas</label><input type="number" step="0.01" id="editTotHoras" value="${hs}" oninput="document.getElementById('editTotDias').value=(Math.round((parseFloat(this.value||0)/8)*100)/100)"></div><div class="row"><button class="btn" onclick="salvarTotalCli()">Salvar</button><button class="btn2" onclick="editTotalCli=null;renderTotaisPorCliente()">Cancelar</button></div></div>`;}
+  return `<div class="item"><b>${cli}</b>${aj?' <span style="font-size:11px;color:var(--y)">• ajustado manualmente</span>':''}<div style="margin-top:6px">Dias trabalhados: <b>${diasTxt}</b></div><div>Horas trabalhadas: <b>${hs}h</b></div><div style="margin-top:6px">Total: <b>${diasTxt} somando ${hs}h</b></div><div class="row"><button class="btnSmall" onclick="editTotalCli='${cli}';renderTotaisPorCliente()">Editar</button><button class="btnRed" onclick="excluirTotalCli(${i})">Excluir</button>${aj?`<button class="btnSmall" onclick="restaurarTotalCli(${i})">Restaurar calculado</button>`:''}</div></div>`;
  });
  el.innerHTML=linhas.join('')||'Nenhum ponto registrado.';
 }
-function salvarTotalCli(){let d=parseInt(document.getElementById('editTotDias').value||0);let h=parseFloat(document.getElementById('editTotHoras').value||0);if(!DB.totaisCliente)DB.totaisCliente={};DB.totaisCliente[profAtual+'|'+editTotalCli]={dias:d,min:Math.round(h*60)};editTotalCli=null;save();}
+function salvarTotalCli(){let h=parseFloat(document.getElementById('editTotHoras').value||0);if(!DB.totaisCliente)DB.totaisCliente={};DB.totaisCliente[profAtual+'|'+editTotalCli]={dias:h/8,min:Math.round(h*60)};editTotalCli=null;save();}
 function excluirTotalCli(i){let cli=clientesComPonto()[i];if(!cli)return;if(!confirm('Excluir todos os pontos de '+cli+' do profissional '+profAtual+'? Os totais dele serão apagados.'))return;DB.pontos=DB.pontos.filter(p=>!(p.func===profAtual&&(p.cliente||'Sem cliente')===cli));if(DB.totaisCliente)delete DB.totaisCliente[profAtual+'|'+cli];editTotalCli=null;save();}
 function restaurarTotalCli(i){let cli=clientesComPonto()[i];if(!cli)return;if(DB.totaisCliente)delete DB.totaisCliente[profAtual+'|'+cli];editTotalCli=null;save();}
 function renderPonto(){
