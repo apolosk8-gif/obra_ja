@@ -111,7 +111,7 @@ select option{color:#fff !important;background:#1e1e1e !important;} #logoPDFInpu
 <div style="display:flex;gap:6px;overflow:auto;padding-bottom:8px" id="profTabs"></div>
 <div class="clock" id="relogio">00:00:00</div><div style="text-align:center;color:#ccc" id="dataHoje"></div>
 <div class="item" style="text-align:center"><div id="proxLabel" style="color:var(--y);font-weight:900">Próximo: Entrada</div><br><button class="btn bigBtn" onclick="baterPonto()">⏰ BATER PONTO</button></div>
-<div class="item"><b>Resumo de hoje</b><div id="resumoHoje"></div></div>
+<div class="item"><b>Resumo de hoje</b><div id="resumoHoje"></div></div><div class="item"><b>Total por cliente</b><div style="font-size:11px;color:#888">Total de dias e horas trabalhadas de cada cliente, do profissional atual.</div><div id="totaisPorCliente" style="margin-top:6px"></div></div>
 <div class="item"><button class="btn2" id="btnToggleRegistros" onclick="toggleRegistrosPonto()">👁 Esconder registros</button><button class="btn2" style="margin-top:8px" onclick="gerarRelatorioPontoPDF()">📄 Salvar relatório dos registros em PDF</button><button class="btn2" style="margin-top:8px" onclick="gerarRelatorioSemanalPontoPDF()">📄 Relatório semanal em PDF - por cliente</button><div style="font-size:11px;color:#888;margin-top:6px">O relatório semanal usa a semana da data de hoje, o funcionário atual e só o cliente selecionado no calendário.</div><div style="font-size:11px;color:#888;margin-top:6px">O relatório usa o funcionário atual e o cliente selecionado no calendário.</div></div>
 <div class="item"><b>Calendário do mês - toque no dia para ver entrada e saída</b>
 <div style="margin-top:8px"><label>Calendário do cliente / obra</label><select id="calCliSel" onchange="trocarClienteCalendario(this.value)"><option value="">Todos os clientes / obras</option></select><div style="font-size:11px;color:#888">Ao trocar de cliente, o calendário e os registros passam a mostrar só os pontos dele.</div></div>
@@ -159,8 +159,9 @@ function setTipo(v,el){tipo=v;document.querySelectorAll('#tipoChips .chip').forE
 function renderAll(){if(!DB.agendamentos)DB.agendamentos=[];if(!DB.caixa)DB.caixa=[];if(!DB.config)DB.config={};
  document.getElementById('cOrc').textContent=DB.orcamentos.length;document.getElementById('cCli').textContent=DB.clientes.length;document.getElementById('cFun').textContent=DB.funcionarios.length;document.getElementById('cPro').textContent=DB.produtos.length;
  // selects
- let cliOpt=DB.clientes.map(c=>`<option value="${c.nome}">${c.nome}</option>`).join('')||'<option value="">Nenhum cliente</option>';
- ['oCliente','pCli','aCli','fCli'].forEach(id=>{let e=document.getElementById(id);if(e)e.innerHTML=cliOpt;});{let e=document.getElementById('oCliente');if(e){let cur=e.value;e.innerHTML='<option value="">Selecione o cliente</option>'+cliOpt;e.value=(cur&&DB.clientes.some(c=>c.nome===cur))?cur:'';}}
+ let cliOpt=DB.clientes.slice().sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR')).map(c=>`<option value="${c.nome}">${c.nome}</option>`).join('')||'<option value="">Nenhum cliente</option>';
+ let cliOptNovo='<option value="novo cliente">Novo cliente</option>'+cliOpt;
+ ['pCli','aCli'].forEach(id=>{let e=document.getElementById(id);if(e)e.innerHTML=cliOptNovo;});{let e=document.getElementById('fCli');if(e)e.innerHTML=cliOpt;}{let e=document.getElementById('oCliente');if(e){let cur=e.value;e.innerHTML=cliOptNovo;e.value=(cur&&DB.clientes.some(c=>c.nome===cur))?cur:'novo cliente';}}
  let funOpt=DB.funcionarios.map(f=>`<option value="${f.nome}">${f.nome}</option>`).join('')||'<option value="">Cadastre funcionário</option>';
  ['oProf','pFun','aFun'].forEach(id=>{let e=document.getElementById(id);if(e)e.innerHTML=funOpt;});
  let fFun=document.getElementById('fFun');if(fFun)fFun.innerHTML='<option value="">Todos funcionários</option>'+DB.funcionarios.map(f=>`<option>${f.nome}</option>`).join('');
@@ -168,7 +169,7 @@ function renderAll(){if(!DB.agendamentos)DB.agendamentos=[];if(!DB.caixa)DB.caix
  renderListas();renderPonto();renderRegistro();renderAg();renderCaixa();renderNotas();calc();atualizarPreviewLogo();
 }
 function renderListas(){
- document.getElementById('listaCli').innerHTML=DB.clientes.map((c,i)=>`<div class="item"><b>${c.nome}</b><br>${c.telefone||''} ${c.endereco||''}<div class="row"><button class="btnSmall" onclick="editCliFn(${i})">Editar</button><button class="btnRed" onclick="DB.clientes.splice(${i},1);save()">Excluir</button></div></div>`).join('')||'Nenhum cliente.';
+ document.getElementById('listaCli').innerHTML=DB.clientes.map((c,i)=>({c,i})).sort((a,b)=>a.c.nome.localeCompare(b.c.nome,'pt-BR')).map(({c,i})=>`<div class="item"><b>${c.nome}</b><br>${c.telefone||''} ${c.endereco||''}<div class="row"><button class="btnSmall" onclick="editCliFn(${i})">Editar</button><button class="btnRed" onclick="DB.clientes.splice(${i},1);save()">Excluir</button></div></div>`).join('')||'Nenhum cliente.';
  document.getElementById('listaPro').innerHTML=DB.produtos.map((p,i)=>`<div class="item"><b>${p.nome}</b> - R$ ${fmt(p.preco)} / ${p.unidade}<div class="row"><button class="btnSmall" onclick="editProFn(${i})">Editar</button><button class="btnRed" onclick="DB.produtos.splice(${i},1);save()">Excluir</button></div></div>`).join('')||'Nenhum produto.';
  document.getElementById('listaFun').innerHTML=DB.funcionarios.map((f,i)=>`<div class="item"><b>${f.nome}</b> - ${f.funcao} - R$ ${fmt(f.diaria)}/dia<div class="row"><button class="btnSmall" onclick="editFunFn(${i})">Editar</button><button class="btnRed" onclick="DB.funcionarios.splice(${i},1);save()">Excluir</button></div></div>`).join('')||'Nenhum funcionário.';
  document.getElementById('listaOrcHome').innerHTML=DB.orcamentos.map((o,i)=>`<div class="item" onclick="abrirOrc(${i})"><b>${o.cliente||'Sem cliente'} - ${o.obra||''}</b><br>Total R$ ${fmt(o.total)} | ${o.data}<br><small>Toque para abrir / editar</small><div class="row"><button class="btnRed" onclick="event.stopPropagation();if(confirm('Excluir este orçamento salvo?')){DB.orcamentos.splice(${i},1);if(editOrc===${i})editOrc=null;save();}">Excluir orçamento</button></div></div>`).join('')||'Nenhum orçamento salvo.';
@@ -265,6 +266,20 @@ function editProFn(i){let p=DB.produtos[i];editPro=i;document.getElementById('pr
 function saveFun(){let n=document.getElementById('funNome').value.trim();if(!n)return alert('Nome');let old=editFun!==null?DB.funcionarios[editFun].nome:null;let obj={nome:n,funcao:document.getElementById('funFuncao').value,diaria:parseFloat(document.getElementById('funDiaria').value||0)};if(editFun!==null){DB.funcionarios[editFun]=obj;if(old&&old!==n){DB.pontos.forEach(p=>{if(p.func===old)p.func=n});DB.atividades.forEach(a=>{if(a.func===old)a.func=n});}}else DB.funcionarios.push(obj);editFun=null;['funNome','funFuncao','funDiaria'].forEach(id=>document.getElementById(id).value='');save();}
 function editFunFn(i){let f=DB.funcionarios[i];editFun=i;document.getElementById('funNome').value=f.nome;document.getElementById('funFuncao').value=f.funcao;document.getElementById('funDiaria').value=f.diaria;}
 // PONTO
+function renderTotaisPorCliente(){
+ let el=document.getElementById('totaisPorCliente');if(!el)return;
+ let porCli={};
+ DB.pontos.filter(p=>p.func===profAtual).forEach(p=>{let k=p.cliente||'Sem cliente';(porCli[k]=porCli[k]||[]).push(p);});
+ let linhas=Object.keys(porCli).sort().map(cli=>{
+  let dias={};
+  porCli[cli].forEach(p=>{(dias[p.data]=dias[p.data]||[]).push(p);});
+  let nDias=Object.keys(dias).length;
+  let min=0;
+  Object.values(dias).forEach(pts=>{let h=calcHorasDia(pts);if(h!=='--')min+=Math.round(parseFloat(h)*60);});
+  return `<div style="display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid #333"><span>${cli}</span><span style="white-space:nowrap"><b>${nDias} dia${nDias===1?'':'s'}</b> • <b>${(min/60).toFixed(2)}h</b></span></div>`;
+ });
+ el.innerHTML=linhas.join('')||'Nenhum ponto registrado.';
+}
 function renderPonto(){
  document.getElementById('profTabs').innerHTML=DB.funcionarios.map(f=>{let pts=DB.pontos.filter(p=>p.func===f.nome).length;let ats=DB.atividades.filter(a=>a.func===f.nome).length;let dias=new Set(DB.pontos.filter(p=>p.func===f.nome).map(p=>p.data)).size;return `<button class="proftab ${profAtual===f.nome?'on':''}" onclick="profAtual='${f.nome}';renderAll()">${f.nome} • ${ats} atv • ${pts} pts • ${dias} dias</button>`}).join('')||'Cadastre um funcionário';
  let hojeStr=hoje();let ptsHoje=DB.pontos.filter(p=>p.func===profAtual&&p.data===hojeStr&&(!calCli||p.cliente===calCli)).sort((a,b)=>a.hora.localeCompare(b.hora));
@@ -279,7 +294,7 @@ function renderPonto(){
  let _lp=document.getElementById('listaPontoProf');if(_lp)_lp.innerHTML=DB.pontos.filter(p=>p.func===profAtual&&(!calCli||p.cliente===calCli)).slice(-20).reverse().map(p=>{let idx=DB.pontos.indexOf(p);return `<div class="item">${p.data} ${p.hora} - ${p.tipo} - ${p.cliente||''} <div class="row"><button class="btnSmall" onclick="editPontoFn(${idx})">Editar</button><button class="btnRed" onclick="DB.pontos.splice(${idx},1);save()">Excluir</button></div></div>`}).join('')||'Sem pontos deste profissional.';
  document.getElementById('listaAtivProf').innerHTML=DB.atividades.filter(a=>a.func===profAtual&&(!calCli||a.cliente===calCli)).slice(-20).reverse().map(a=>{let idx=DB.atividades.indexOf(a);return `<div class="item">${a.data} ${a.hora} - ${a.tipo} - ${a.cliente||''}<br>${a.detalhe||''}<div class="row"><button class="btnSmall" onclick="editAtivFn(${idx})">Editar</button><button class="btnRed" onclick="DB.atividades.splice(${idx},1);save()">Excluir</button></div></div>`}).join('')||'Sem atividades.';
  document.getElementById('pData').value=hoje();document.getElementById('aData').value=hoje();
- renderCalendario();aplicarVisibilidadeRegistros();
+ renderTotaisPorCliente();renderCalendario();aplicarVisibilidadeRegistros();
 }
 function baterPonto(){if(!profAtual)return alert('Cadastre um funcionário');let seq=['Entrada','Saída Almoço','Retorno','Saída'];let hojeStr=hoje();let ptsHoje=DB.pontos.filter(p=>p.func===profAtual&&p.data===hojeStr&&(!calCli||p.cliente===calCli));if(ptsHoje.length>=4)return alert('Ponto do dia já completo. Para corrigir, toque no dia no calendário e toque no marco.');let tipo=seq[ptsHoje.length]||'Entrada';let now=new Date();let hora=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');let cli=calCli||document.getElementById('pCli').value||'';DB.pontos.push({func:profAtual,cliente:cli,data:hojeStr,hora,tipo});save();alert('Ponto registrado: '+tipo+' às '+hora);}
 function savePontoManual(){let obj={func:document.getElementById('pFun').value,cliente:document.getElementById('pCli').value,data:document.getElementById('pData').value,hora:document.getElementById('pHora').value,tipo:document.getElementById('pTipo').value};if(!obj.func||!obj.hora)return alert('Preencha funcionário e hora');if(editPonto!==null)DB.pontos[editPonto]=obj;else{let dup=DB.pontos.find(x=>x.func===obj.func&&x.data===obj.data&&x.tipo===obj.tipo);if(dup){dup.hora=obj.hora;dup.cliente=obj.cliente;}else DB.pontos.push(obj);}editPonto=null;save();}
@@ -320,7 +335,7 @@ function marcarDia(tipo){
 }
 function renderCalendario(){
  if(!diaSel)diaSel=hoje();
- let calSel=document.getElementById('calCliSel');if(calSel){let atual=calSel.value||calCli||'';let opts='<option value="">Todos os clientes / obras</option>'+DB.clientes.map(c=>`<option value="${c.nome}" ${c.nome===atual?'selected':''}>${c.nome}</option>`).join('');if(calSel.innerHTML!==opts)calSel.innerHTML=opts;calSel.value=atual;calCli=atual;}
+ let calSel=document.getElementById('calCliSel');if(calSel){let atual=calSel.value||calCli||'';let opts='<option value="">Todos os clientes / obras</option>'+DB.clientes.slice().sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR')).map(c=>`<option value="${c.nome}" ${c.nome===atual?'selected':''}>${c.nome}</option>`).join('');if(calSel.innerHTML!==opts)calSel.innerHTML=opts;calSel.value=atual;calCli=atual;}
  let filtroCli=p=>!calCli||p.cliente===calCli;
  let mesSel=document.getElementById('calMesSel');let anoSel=document.getElementById('calAnoSel');
  if(mesSel){let nomes=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];mesSel.innerHTML=nomes.map((n,i)=>`<option value="${i}" ${i===calMes?'selected':''}>${n}</option>`).join('');}
@@ -369,7 +384,7 @@ function mostrarSubAbaCaixa(aba,el){let n=document.getElementById('caixa-princip
 function mostrarSubAbaCli(aba,el){let n=document.getElementById('cli-novo');let s=document.getElementById('cli-salvos');let a=document.getElementById('cli-agend');if(n)n.style.display=aba==='novo'?'block':'none';if(s)s.style.display=aba==='salvos'?'block':'none';if(a)a.style.display=aba==='agend'?'block':'none';document.querySelectorAll('#cliSubAbas .chip').forEach(c=>c.classList.remove('on'));if(el)el.classList.add('on');else{let b=document.getElementById(aba==='salvos'?'abaCliSalvosBtn':aba==='agend'?'abaCliAgendBtn':'abaCliNovoBtn');if(b)b.classList.add('on');}}
 function lembreteTxt(v){return v==='no-dia'?'No dia':v==='1-dia-antes'?'1 dia antes':v==='2-dias-antes'?'2 dias antes':v==='1-hora-antes'?'1 hora antes':v==='30-min-antes'?'30 min antes':'Sem lembrete';}
 function renderAg(){
- let sel=document.getElementById('agCli');if(sel){let cur=sel.value;sel.innerHTML=DB.clientes.map(c=>`<option value="${c.nome}" ${c.nome===cur?'selected':''}>${c.nome}</option>`).join('')||'<option value="">Cadastre um cliente primeiro</option>';}
+ let sel=document.getElementById('agCli');if(sel){let cur=sel.value;sel.innerHTML='<option value="novo cliente" '+(DB.clientes.some(c=>c.nome===cur)?'':'selected')+'>Novo cliente</option>'+DB.clientes.slice().sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR')).map(c=>`<option value="${c.nome}" ${c.nome===cur?'selected':''}>${c.nome}</option>`).join('')||'<option value="">Cadastre um cliente primeiro</option>';}
  let dEl=document.getElementById('agData');if(dEl&&!dEl.value)dEl.value=hoje();
  let list=(DB.agendamentos||[]).slice().sort((a,b)=>(a.data||'').localeCompare(b.data||'')||(a.hora||'').localeCompare(b.hora||''));
  let h=hoje();
